@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tattoo-Planer 3D: rechter Arm</title>
+<link href="https://fonts.googleapis.com/css2?family=Nothing+You+Could+Do&family=Zeyada&family=Allura&family=Great+Vibes&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,sans-serif;background:#f4f1ec;color:#222;display:flex;flex-direction:column}
+header{padding:10px 16px;border-bottom:1px solid #ddd;background:#fff;flex:0 0 auto}
+header h1{margin:0;font-size:17px}
+header p{margin:3px 0 0;font-size:12.5px;color:#666}
+main{flex:1 1 auto;display:flex;min-height:0}
+#view{flex:1 1 auto;position:relative;min-width:0;touch-action:none}
+#view canvas{display:block}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#777;background:#f1ede7}
+#viewbar{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+#viewbar button{background:rgba(255,255,255,.92)}
+#panel{flex:0 0 330px;overflow:auto;background:#fff;border-left:1px solid #ddd;padding:12px}
+h3{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#777}
+h3:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button,select,input[type=text]{font:inherit;font-size:13px}
+button{padding:7px 4px;border:1px solid #ccc;background:#fafafa;border-radius:6px;cursor:pointer}
+button:hover{background:#eef4ff;border-color:#2b7cff}
+button.danger:hover{background:#ffeaea;border-color:#d33}
+label{display:block;font-size:12px;color:#555;margin:7px 0 2px}
+input[type=range]{width:100%}
+input[type=text],select{width:100%;padding:7px;border:1px solid #ccc;border-radius:6px}
+.row{display:flex;gap:6px}.row>*{flex:1}
+.chk{display:flex;align-items:center;gap:6px;margin:5px 0;font-size:13px}
+.chk label{margin:0;font-size:13px;color:#222}
+#ctrl{display:none}
+#readout{font-size:12.5px;line-height:1.45;background:#f5f7fb;border:1px solid #e1e6f0;border-radius:6px;padding:8px;margin-top:6px}
+#list .li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;font-size:13px;cursor:pointer}
+#list .li:hover{background:#f0f4fa}#list .li.on{background:#dce9ff}
+.nudge{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.hint{font-size:12px;color:#888;line-height:1.4;margin-top:8px}
+@media(max-width:760px){main{flex-direction:column}#panel{flex:0 0 46%;border-left:0;border-top:1px solid #ddd}}
+</style>
+</head>
+<body>
+<header>
+<h1>Tattoo-Planer 3D: rechter Arm (Schulter bis Hand)</h1>
+<p>Ziehen = Modell drehen, Scrollen/Pinch = Zoom. Auf ein Motiv tippen und ziehen = verschieben.</p>
+</header>
+<main>
+<div id="view">
+<div id="viewbar">
+<button data-view="out">Außen</button><button data-view="inn">Innen</button><button data-view="front">Vorne</button><button data-view="back">Hinten</button><button data-view="iso">Schräg</button>
+</div>
+<div id="loading">Lade …</div>
+</div>
+<div id="panel">
+<h3>Motiv hinzufügen</h3>
+<div class="grid" id="adders"></div>
+<label>Eigener Text</label>
+<div class="row"><input type="text" id="newtext" placeholder="z.B. agape"><button id="addtext" style="flex:0 0 70px">+ Text</button></div>
+<label>Eigenes Bild (dunkle Linien, heller Hintergrund)</label>
+<input type="file" id="upload" accept="image/*">
+
+<div id="ctrl">
+<h3>Ausgewähltes Motiv</h3>
+<div id="textctl">
+<label>Text</label><input type="text" id="tx">
+<label>Schrift</label><select id="font"></select>
+</div>
+<label>Größe</label><input type="range" id="sc" min="0.2" max="3" step="0.01" value="1">
+<label>Breite strecken</label><input type="range" id="sx" min="0.4" max="2.5" step="0.01" value="1">
+<label>Drehung</label><input type="range" id="rot" min="-180" max="180" step="1" value="0">
+<label>Deckkraft</label><input type="range" id="op" min="0.2" max="1" step="0.01" value="0.95">
+<label>Feinjustierung (0,5 cm)</label>
+<div class="nudge"><button id="nl">←</button><button id="nu">↑</button><button id="nd">↓</button><button id="nr">→</button></div>
+<div class="row" style="margin-top:8px"><button id="flip">Spiegeln</button><button id="dup">Duplizieren</button><button id="del" class="danger">Löschen</button></div>
+</div>
+<div id="readout">Nichts ausgewählt.</div>
+
+<h3>Ebenen</h3>
+<div id="list"></div>
+
+<h3>Ansicht</h3>
+<div class="chk"><input type="checkbox" id="showref" checked><label for="showref">Vorhandene Tattoos (grob, verschiebbar)</label></div>
+<div class="chk"><input type="checkbox" id="showmark" checked><label for="showmark">Markierungsringe (Schulter/Ellbogen/Handgelenk)</label></div>
+<div class="chk"><input type="checkbox" id="showtorso" checked><label for="showtorso">Oberkörper-Hinweis</label></div>
+<p class="hint">Der Arm hängt gestreckt, Handfläche nach vorn. „Innen“ ist die Seite zum Körper, „Außen“ die vom Körper weg. Die Maße sind Durchschnittswerte (Arm ca. 58 cm bis zum Handgelenk). Die grauen Flecken für deine vorhandenen Tattoos sind nur geschätzt, schieb sie an die echte Stelle.</p>
+</div>
+</main>
+<script>/*BUNDLE*/</script>
+</body>
+</html>
