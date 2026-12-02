@@ -1,26 +1,16 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {ICONS} from './icons.js';
+import {buildBody,smooth} from './body.js';
 import {CLOCK_SVG} from './clock.js';
 
 /* ================= Arm-Geometrie (cm) ================= */
 const N = 96;                // Segmente um den Arm
-const ELBOW_Y = -30, WRIST_Y = -57.5, TOP_Y = 3.5;
+const ELBOW_Y = -30, WRIST_Y = -57.5, TOP_Y = 4.0;
 const PROFILE = [ // y, Radius
   [0,7.4],[-6,6.3],[-14,5.4],[-24,4.9],[-29,4.55],[-32,4.6],[-37,5.1],[-45,4.2],[-52,3.3],[-57.5,2.9]
 ];
-function radiusAt(y){
-  if (y>=PROFILE[0][0]) return PROFILE[0][1];
-  for (let i=0;i<PROFILE.length-1;i++){
-    const a=PROFILE[i], b=PROFILE[i+1];
-    if (y<=a[0] && y>=b[0]){
-      const t=(a[0]-y)/(a[0]-b[0]);
-      const e=(1-Math.cos(Math.PI*t))/2;
-      return a[1]*(1-e)+b[1]*e;
-    }
-  }
-  return PROFILE[PROFILE.length-1][1];
-}
+function radiusAt(y){return smooth(PROFILE,y,1);}
 function aspectAt(y){ // wrist/forearm flacher
   const k=Math.min(1,Math.max(0,(-y-38)/18));
   const s=k*k*(3-2*k);
@@ -75,24 +65,33 @@ renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
 host.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0xf1ede7);
-const camera=new THREE.PerspectiveCamera(32,1,1,800);
+const camera=new THREE.PerspectiveCamera(32,1,1,900);
 scene.add(camera);
-const hemi=new THREE.HemisphereLight(0xffffff,0x9a8878,1.0); scene.add(hemi);
+scene.add(new THREE.HemisphereLight(0xffffff,0x9a8878,1.0));
 const key=new THREE.DirectionalLight(0xffffff,1.6); key.position.set(0.4,0.5,1); camera.add(key);
 const controls=new OrbitControls(camera,renderer.domElement);
-controls.target.set(0,-36,0);
 controls.enableDamping=true; controls.dampingFactor=0.12;
-controls.minDistance=18; controls.maxDistance=260;
-function setView(name){
-  const t=new THREE.Vector3(0,-36,0), d=185;
-  const p={out:[-d,-30,0],inn:[d,-30,0],front:[0,-30,d],back:[0,-30,-d],iso:[-120,-5,120]}[name]||[-120,-5,120];
-  camera.position.set(p[0],p[1],p[2]); controls.target.copy(t); controls.update();
-}
-setView('iso');
+controls.minDistance=15; controls.maxDistance=420;
 
 const skin=new THREE.MeshStandardMaterial({color:0xe3b999,roughness:0.78,metalness:0});
 const armGroup=new THREE.Group(); scene.add(armGroup);
 const armMesh=new THREE.Mesh(buildArmGeometry(),skin); armGroup.add(armMesh);
+let abd=0;
+function setAbduct(deg){abd=deg; armGroup.rotation.z=-deg*Math.PI/180; armGroup.updateMatrixWorld(true); const el=document.getElementById('abd'); if(el)el.value=deg;}
+function setView(name){
+  const t=new THREE.Vector3(6,-24,0), d=215;
+  if(name==='inn'){
+    setAbduct(65);
+    const c=armGroup.localToWorld(new THREE.Vector3(0,-26,0));
+    const dir=new THREE.Vector3(1,0,0).transformDirection(armGroup.matrixWorld);
+    camera.position.copy(c).addScaledVector(dir,130).add(new THREE.Vector3(0,0,80));
+    controls.target.copy(c); controls.update(); return;
+  }
+  if(name==='top'){camera.position.set(-35,80,38); controls.target.set(0,0,0); controls.update(); return;}
+  const p={out:[-d,-24,0],front:[6,-24,d],back:[6,-24,-d],iso:[-150,15,160]}[name]||[-150,15,160];
+  camera.position.set(p[0],p[1],p[2]); controls.target.copy(t); controls.update();
+}
+setView('iso');
 // Handgelenk-Kappe
 {
   const cap=new THREE.Mesh(new THREE.CircleGeometry(1,40),skin);
@@ -110,18 +109,7 @@ const armMesh=new THREE.Mesh(buildArmGeometry(),skin); armGroup.add(armMesh);
   const th=new THREE.Group(); th.position.set(-3.6,-60,0.6); th.rotation.z=-38*Math.PI/180;
   const tm=new THREE.Mesh(new THREE.CapsuleGeometry(1.05,5.6,6,14),skin); tm.position.y=-3.8; th.add(tm); armGroup.add(th);
 }
-// Torso-Hinweis (nur zur Orientierung)
-const torso=new THREE.Mesh(new THREE.CylinderGeometry(1,1,95,48,1,true),
-  new THREE.MeshBasicMaterial({color:0x6b7a99,transparent:true,opacity:0.06,side:THREE.DoubleSide,depthWrite:false}));
-torso.scale.set(16,1,10); torso.position.set(23,-18,0); scene.add(torso);
-// Marker-Ringe (Schulter / Ellbogen / Handgelenk)
-const markers=new THREE.Group(); scene.add(markers);
-[[ELBOW_Y,'Ellbogen'],[WRIST_Y+3,'Handgelenk'],[-8,'Schulter']].forEach(([y])=>{
-  const pts=[]; const j=ringY.findIndex(v=>v<=y); const rx=ringRX[j]+0.12, rz=ringRZ[j]+0.12;
-  for(let i=0;i<=96;i++){const a=i/96*Math.PI*2;pts.push(new THREE.Vector3(rx*Math.cos(a),y,rz*Math.sin(a)));}
-  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8a7f75,transparent:true,opacity:0.7}));
-  markers.add(l);
-});
+const body=buildBody(scene,skin);
 
 function resize(){
   const w=host.clientWidth,h=host.clientHeight;
@@ -132,7 +120,7 @@ window.addEventListener('resize',resize); resize();
 
 /* ================= Tattoo-Decals ================= */
 const items=[]; let sel=null, uid=0;
-const decalGroup=new THREE.Group(); scene.add(decalGroup);
+const decalGroup=new THREE.Group(); armGroup.add(decalGroup);
 const armPos=armMesh.geometry.attributes.position, armNor=armMesh.geometry.attributes.normal;
 
 function ringIndexFor(y){ // naechster Ring (y absteigend)
@@ -206,7 +194,7 @@ const rc=document.createElement('canvas'); rc.width=rc.height=256;
 {const x=rc.getContext('2d');x.fillStyle='rgba(43,124,255,0.10)';x.fillRect(0,0,256,256);x.strokeStyle='rgba(43,124,255,0.95)';x.lineWidth=6;x.setLineDash([16,10]);x.strokeRect(3,3,250,250);}
 const rectTex=mkTexture(rc);
 const selMesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({map:rectTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}));
-selMesh.visible=false; selMesh.frustumCulled=false; selMesh.renderOrder=999; scene.add(selMesh);
+selMesh.visible=false; selMesh.frustumCulled=false; selMesh.renderOrder=999; armGroup.add(selMesh);
 
 function refreshItem(it){
   it.h=it.w/it.aspect;
@@ -288,6 +276,60 @@ function refCanvas(label,wpx,hpx,dark){
   return c;
 }
 
+/* ============ Orientierungshilfen: Linien, Marker, Beschriftung, Maßband ============ */
+const gLines=new THREE.Group(), gLabels=new THREE.Group(), gRuler=new THREE.Group(), gMarks=new THREE.Group();
+armGroup.add(gLines,gLabels,gRuler,gMarks);
+function surf(theta,y,off){const j=ringIndexFor(y),c=Math.cos(theta),sn=Math.sin(theta);return new THREE.Vector3((ringRX[j]+off)*c,y,(ringRZ[j]+off)*sn);}
+function makeLabel(text,color,h,textColor){
+  const c=document.createElement('canvas'); const x=c.getContext('2d'); const fs=54; x.font='bold '+fs+'px system-ui,sans-serif';
+  const lines=text.split('\n'); const w=Math.ceil(Math.max(...lines.map(l=>x.measureText(l).width)))+44, hh=fs*1.25*lines.length+24;
+  c.width=w;c.height=hh; x.font='bold '+fs+'px system-ui,sans-serif';
+  x.fillStyle=color; x.beginPath(); x.roundRect(2,2,w-4,hh-4,26); x.fill();
+  x.fillStyle=textColor||'#fff'; x.textBaseline='middle'; x.textAlign='center';
+  lines.forEach((l,i)=>x.fillText(l,w/2,12+fs*1.25*(i+0.5)));
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:true}));
+  sp.scale.set(h*w/hh,h,1); sp.renderOrder=2000; return sp;
+}
+function stripe(pts,color,r,closed){
+  const curve=new THREE.CatmullRomCurve3(pts,!!closed);
+  return new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(40,pts.length*3),r,6,!!closed),new THREE.MeshBasicMaterial({color}));
+}
+function ringPts(y,off,a0=0,a1=Math.PI*2,n=72){const p=[];for(let i=0;i<=n;i++)p.push(surf(a0+(a1-a0)*i/n,y,off));return p;}
+const SIDES=[[0,0x2e9e5b,'#2e9e5b','Innen (zum Körper)','Innen · Kleinfingerseite'],
+             [Math.PI/2,0x2b7cff,'#2b7cff','Vorne · Bizeps','Vorne = Handflächenseite'],
+             [Math.PI,0xf08a24,'#f08a24','Außen','Außen · Daumenseite'],
+             [Math.PI*1.5,0x8e4dd8,'#8e4dd8','Hinten · Trizeps','Hinten = Handrücken']];
+SIDES.forEach(([th,col,css,upper,lower],k)=>{
+  const pts=[];for(let y=2;y>=-56;y-=2)pts.push(surf(th,y,0.1));
+  gLines.add(stripe(pts,col,0.09));
+  const st=(k%2)*6; // versetzt, damit sich Beschriftungen nicht ueberlappen
+  const l1=makeLabel(upper,css,2.3); l1.position.copy(surf(th,-11-st,4.5)); gLabels.add(l1);
+  const l2=makeLabel(lower,css,2.3); l2.position.copy(surf(th,-43-st,4.0)); gLabels.add(l2);
+});
+// Schulter, Ellbogen, Handgelenk
+gMarks.add(stripe(ringPts(ELBOW_Y,0.12),0xd9302c,0.12,true));
+gMarks.add(stripe(ringPts(WRIST_Y+2,0.12),0x8a7f75,0.1,true));
+gMarks.add(stripe(ringPts(-6,0.12,0,Math.PI*2),0x8a7f75,0.07,true));
+{
+  const olec=new THREE.Mesh(new THREE.SphereGeometry(0.7,16,12),new THREE.MeshBasicMaterial({color:0xd9302c})); olec.position.copy(surf(Math.PI*1.5,-31.6,0.1)); gMarks.add(olec);
+  const fold=new THREE.Mesh(new THREE.SphereGeometry(0.7,16,12),new THREE.MeshBasicMaterial({color:0x2b7cff})); fold.position.copy(surf(Math.PI/2,-29.4,0.1)); gMarks.add(fold);
+  const crease=[];for(let i=0;i<=16;i++){const a=Math.PI*0.2+Math.PI*0.6*i/16;crease.push(surf(a,-29.4+0.35*Math.sin(Math.PI*i/16),0.12));}
+  gMarks.add(stripe(crease,0x2b7cff,0.13));
+  const lo=makeLabel('Ellbogenspitze\n(hinten)','#d9302c',2.8); lo.position.copy(surf(Math.PI*1.5,-31.6,5.2)); gLabels.add(lo);
+  const lf=makeLabel('Ellenbeuge\n(vorne)','#2b7cff',2.8); lf.position.copy(surf(Math.PI/2,-29.4,5.2)); gLabels.add(lf);
+  const le=makeLabel('Ellbogen','#d9302c',2.6); le.position.copy(surf(Math.PI,-30,4.8)); gLabels.add(le);
+  const ls=makeLabel('Schulter\n(Deltamuskel)','#555',3.0); ls.position.copy(surf(Math.PI,1,7)); gLabels.add(ls);
+  const lw=makeLabel('Handgelenk','#6b625a',2.6); lw.position.copy(surf(Math.PI,WRIST_Y+2,4.6)); gLabels.add(lw);
+}
+// Maßband: Ringe alle 10 cm ab Schulterhöhe
+for(let k=0;k<=5;k++){
+  const y=-10*k; const j=ringIndexFor(y);
+  const pts=[];for(let i=0;i<=96;i++){const a=i/96*Math.PI*2;pts.push(new THREE.Vector3((ringRX[j]+0.1)*Math.cos(a),y,(ringRZ[j]+0.1)*Math.sin(a)));}
+  gRuler.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x6b6358,transparent:true,opacity:0.55})));
+  const l=makeLabel(k===0?'0 cm (Schulterhöhe)':(10*k)+' cm','#d8d2c8',1.9,'#3a342c'); l.position.copy(surf(Math.PI*0.5+0.6,y,1.6)); gRuler.add(l);
+}
+
 /* ================= UI ================= */
 const $=id=>document.getElementById(id);
 let refsVisible=true;
@@ -296,16 +338,17 @@ const DEFAULT_W={frame:8,anchor:4,sun:7,lavender:2.8,branch:3.6,dove:7,moon:3.4,
 
 function zoneName(theta){
   const d=((theta*180/Math.PI)%360+360)%360;
-  if(d<45||d>=315)return 'Innenseite';
-  if(d<135)return 'Vorne (Handflächenseite)';
+  if(d<45||d>=315)return 'Innenseite (zum Körper)';
+  if(d<135)return 'Vorne (Bizeps / Handflächenseite)';
   if(d<225)return 'Außenseite';
-  return 'Hinten (Handrücken/Trizeps)';
+  return 'Hinten (Trizeps / Handrücken)';
 }
 function updateReadout(){
   const el=$('readout'); if(!sel){el.textContent='Nichts ausgewählt.';return;}
   const dy=sel.y-ELBOW_Y;
   const pos=dy>=0?(dy.toFixed(1)+' cm oberhalb Ellbogen'):((-dy).toFixed(1)+' cm unterhalb Ellbogen');
-  el.innerHTML='<b>'+sel.name+'</b><br>'+zoneName(sel.theta)+'<br>'+pos+'<br>Größe: '+sel.w.toFixed(1)+' × '+sel.h.toFixed(1)+' cm';
+  const sh=-sel.y; const shT=sh>=0?(sh.toFixed(1)+' cm unterhalb Schulterhöhe'):((-sh).toFixed(1)+' cm oberhalb Schulterhöhe');
+  el.innerHTML='<b>'+sel.name+'</b><br>'+zoneName(sel.theta)+'<br>'+shT+'<br>'+pos+'<br>Größe: '+sel.w.toFixed(1)+' × '+sel.h.toFixed(1)+' cm';
 }
 function select(it){
   sel=it;
@@ -388,8 +431,12 @@ function nudge(dx,dy){ // dx in cm entlang Umfang, dy in cm
 }
 $('nl').onclick=()=>nudge(-0.5,0);$('nr').onclick=()=>nudge(0.5,0);$('nu').onclick=()=>nudge(0,0.5);$('nd').onclick=()=>nudge(0,-0.5);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
-$('showtorso').onchange=function(){torso.visible=this.checked;};
-$('showmark').onchange=function(){markers.visible=this.checked;};
+$('showtorso').onchange=function(){body.group.visible=this.checked;};
+$('showshirt').onchange=function(){body.shirt.visible=this.checked;};
+$('showmark').onchange=function(){gLines.visible=gMarks.visible=this.checked;};
+$('showlabels').onchange=function(){gLabels.visible=this.checked;};
+$('showruler').onchange=function(){gRuler.visible=this.checked;};
+$('abd').oninput=function(){setAbduct(parseFloat(this.value));};
 $('showref').onchange=function(){refsVisible=this.checked;items.forEach(it=>{if(it.ref)refreshItem(it);});};
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if((e.key==='Delete'||e.key==='Backspace')&&sel)removeItem(sel);});
 
@@ -402,7 +449,7 @@ function setRay(e){
 }
 function armHit(e){
   setRay(e); const h=ray.intersectObject(armMesh,false)[0]; if(!h)return null;
-  const p=h.point, j=ringIndexFor(p.y);
+  const p=armMesh.worldToLocal(h.point.clone()), j=ringIndexFor(p.y);
   let th=Math.atan2(p.z/ringRZ[j],p.x/ringRX[j]); if(th<0)th+=2*Math.PI;
   return {theta:th,y:p.y};
 }

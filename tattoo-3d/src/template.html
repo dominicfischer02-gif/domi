@@ -37,19 +37,20 @@ input[type=text],select{width:100%;padding:7px;border:1px solid #ccc;border-radi
 #list .li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;font-size:13px;cursor:pointer}
 #list .li:hover{background:#f0f4fa}#list .li.on{background:#dce9ff}
 .nudge{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.legend{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.legend span{color:#fff;font-size:11.5px;padding:2px 8px;border-radius:10px}
 .hint{font-size:12px;color:#888;line-height:1.4;margin-top:8px}
 @media(max-width:760px){main{flex-direction:column}#panel{flex:0 0 46%;border-left:0;border-top:1px solid #ddd}}
 </style>
 </head>
 <body>
 <header>
-<h1>Tattoo-Planer 3D: rechter Arm (Schulter bis Hand)</h1>
+<h1>Tattoo-Planer 3D: rechter Arm mit Schulter (Tanktop)</h1>
 <p>Ziehen = Modell drehen, Scrollen/Pinch = Zoom. Auf ein Motiv tippen und ziehen = verschieben.</p>
 </header>
 <main>
 <div id="view">
 <div id="viewbar">
-<button data-view="out">Außen</button><button data-view="inn">Innen</button><button data-view="front">Vorne</button><button data-view="back">Hinten</button><button data-view="iso">Schräg</button>
+<button data-view="out">Außen</button><button data-view="inn">Innen</button><button data-view="front">Vorne</button><button data-view="back">Hinten</button><button data-view="top">Schulter oben</button><button data-view="iso">Schräg</button>
 </div>
 <div id="loading">Lade …</div>
 </div>
@@ -81,10 +82,16 @@ input[type=text],select{width:100%;padding:7px;border:1px solid #ccc;border-radi
 <div id="list"></div>
 
 <h3>Ansicht</h3>
+<label>Arm abspreizen (damit man die Innenseite sieht)</label>
+<input type="range" id="abd" min="0" max="90" step="1" value="0">
+<div class="chk"><input type="checkbox" id="showlabels" checked><label for="showlabels">Beschriftungen</label></div>
+<div class="chk"><input type="checkbox" id="showmark" checked><label for="showmark">Seitenlinien &amp; Ellbogen-Markierung</label></div>
+<div class="chk"><input type="checkbox" id="showruler" checked><label for="showruler">Maßband (alle 10 cm ab Schulterhöhe)</label></div>
+<div class="chk"><input type="checkbox" id="showshirt" checked><label for="showshirt">Tanktop</label></div>
+<div class="chk"><input type="checkbox" id="showtorso" checked><label for="showtorso">Oberkörper &amp; Kopf</label></div>
 <div class="chk"><input type="checkbox" id="showref" checked><label for="showref">Vorhandene Tattoos (grob, verschiebbar)</label></div>
-<div class="chk"><input type="checkbox" id="showmark" checked><label for="showmark">Markierungsringe (Schulter/Ellbogen/Handgelenk)</label></div>
-<div class="chk"><input type="checkbox" id="showtorso" checked><label for="showtorso">Oberkörper-Hinweis</label></div>
-<p class="hint">Der Arm hängt gestreckt, Handfläche nach vorn. „Innen“ ist die Seite zum Körper, „Außen“ die vom Körper weg. Die Maße sind Durchschnittswerte (Arm ca. 58 cm bis zum Handgelenk). Die grauen Flecken für deine vorhandenen Tattoos sind nur geschätzt, schieb sie an die echte Stelle.</p>
+<div class="legend"><span style="background:#2e9e5b">Innen</span><span style="background:#2b7cff">Vorne</span><span style="background:#f08a24">Außen</span><span style="background:#8e4dd8">Hinten</span><span style="background:#d9302c">Ellbogen</span></div>
+<p class="hint">Der Arm hängt gestreckt, Handfläche nach vorn, du trägst ein Tanktop: Schulter und Deltamuskel sind frei, der Träger liegt auf dem Schulterdach. „Innen“ ist die Seite zum Körper, „Außen“ die vom Körper weg, „Vorne“ die Bizeps- bzw. Handflächenseite, „Hinten“ die Trizeps- bzw. Handrückenseite. Die Maße sind Durchschnittswerte (Arm ca. 58 cm bis zum Handgelenk). Die grauen Flecken für deine vorhandenen Tattoos sind nur geschätzt, schieb sie an die echte Stelle.</p>
 </div>
 </main>
 <script>/*BUNDLE*/</script>
